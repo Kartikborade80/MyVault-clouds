@@ -715,3 +715,83 @@ export async function recordActivity(action, details = '') {
     console.warn('Failed to record activity log:', e);
   }
 }
+
+// ==========================================
+// CONTACT ENQUIRIES & ADMIN SERVICES
+// ==========================================
+
+export async function submitContactEnquiry({ name, email, message }) {
+  const trimmedName = (name || '').trim();
+  const trimmedEmail = (email || '').trim();
+  const trimmedMessage = (message || '').trim();
+
+  if (!trimmedName || !trimmedEmail || !trimmedMessage) {
+    throw new Error('Please complete your name, email address, and message.');
+  }
+
+  let currentUserId = null;
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.user && session.user.email !== 'demo@myvault.com') {
+      currentUserId = session.user.id;
+    }
+  } catch {
+    currentUserId = null;
+  }
+
+  const { error } = await supabase
+    .from('contact_enquiries')
+    .insert([{
+      user_id: currentUserId,
+      name: trimmedName,
+      email: trimmedEmail,
+      message: trimmedMessage,
+      status: 'new',
+      admin_notes: ''
+    }]);
+
+  if (error) {
+    throw new Error(error.message || 'Could not submit your enquiry. Please try again.');
+  }
+}
+
+export async function getAdminUserSummaries() {
+  const { data, error } = await supabase.rpc('get_admin_user_summaries');
+  if (error) throw error;
+  return data || [];
+}
+
+export async function getContactEnquiries() {
+  const { data, error } = await supabase
+    .from('contact_enquiries')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) throw error;
+  return data || [];
+}
+
+export async function updateContactEnquiry(id, { status, adminNotes }) {
+  const updates = {};
+  if (status !== undefined) updates.status = status;
+  if (adminNotes !== undefined) updates.admin_notes = adminNotes;
+
+  const { data, error } = await supabase
+    .from('contact_enquiries')
+    .update(updates)
+    .eq('id', id)
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteContactEnquiry(id) {
+  const { error } = await supabase
+    .from('contact_enquiries')
+    .delete()
+    .eq('id', id);
+
+  if (error) throw error;
+}

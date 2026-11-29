@@ -1149,7 +1149,7 @@ export default function App() {
 
       {/* Admin Panel Modal */}
       <AdminModal
-        isOpen={adminModalOpen || currentView === 'admin'}
+        isOpen={profile?.role === 'admin' && (adminModalOpen || currentView === 'admin')}
         onClose={() => {
           setAdminModalOpen(false);
           if (currentView === 'admin') setCurrentView('dashboard');

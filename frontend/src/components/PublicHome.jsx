@@ -21,8 +21,10 @@ import {
   KeyRound,
   Zap,
   Globe,
-  Award
+  Award,
+  AlertCircle
 } from 'lucide-react';
+import { submitContactEnquiry } from '../supabaseClient';
 import vaultIcon3D from '../assets/vault-3d-icon.png';
 import cloudStorage3D from '../assets/cloud-storage-3d.png';
 import securityShield3D from '../assets/security-shield-3d.png';
@@ -37,17 +39,33 @@ export default function PublicHome({
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [contactMessage, setContactMessage] = useState('');
+  const [contactSending, setContactSending] = useState(false);
+  const [contactError, setContactError] = useState(null);
   const [contactSent, setContactSent] = useState(false);
 
-  const handleContactSubmit = (e) => {
+  const handleContactSubmit = async (e) => {
     e.preventDefault();
-    setContactSent(true);
-    setTimeout(() => {
+    setContactError(null);
+    setContactSending(true);
+    try {
+      await submitContactEnquiry({
+        name: contactName,
+        email: contactEmail,
+        message: contactMessage
+      });
       setContactName('');
       setContactEmail('');
       setContactMessage('');
-      setContactSent(false);
-    }, 4000);
+      setContactSent(true);
+      setTimeout(() => {
+        setContactSent(false);
+      }, 5000);
+    } catch (err) {
+      console.error('Contact enquiry error:', err);
+      setContactError(err.message || 'Failed to send message. Please try again.');
+    } finally {
+      setContactSending(false);
+    }
   };
 
   return (
@@ -625,12 +643,20 @@ export default function PublicHome({
                   </div>
                 ) : (
                   <form onSubmit={handleContactSubmit} className="space-y-4">
+                    {contactError && (
+                      <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-semibold flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-500" />
+                        <span>{contactError}</span>
+                      </div>
+                    )}
+
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-bold text-[#263238] mb-1.5">Your Name</label>
                         <input
                           type="text"
                           required
+                          maxLength={120}
                           value={contactName}
                           onChange={(e) => setContactName(e.target.value)}
                           placeholder="First Name and Last Name"
@@ -642,6 +668,7 @@ export default function PublicHome({
                         <input
                           type="email"
                           required
+                          maxLength={254}
                           value={contactEmail}
                           onChange={(e) => setContactEmail(e.target.value)}
                           placeholder="you@example.com"
@@ -655,6 +682,7 @@ export default function PublicHome({
                       <textarea
                         rows={4}
                         required
+                        maxLength={5000}
                         value={contactMessage}
                         onChange={(e) => setContactMessage(e.target.value)}
                         placeholder="Tell us what you're working on or ask a question about MyVault Cloud..."
@@ -664,10 +692,17 @@ export default function PublicHome({
 
                     <button
                       type="submit"
-                      className="w-full py-3 bg-[#4CAF4F] hover:bg-[#388E3C] text-white rounded-xl text-sm font-extrabold shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 active:scale-95"
+                      disabled={contactSending}
+                      className="w-full py-3 bg-[#4CAF4F] hover:bg-[#388E3C] disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl text-sm font-extrabold shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2 active:scale-95"
                     >
-                      <span>Send Message</span>
-                      <ArrowRight className="w-4 h-4" />
+                      {contactSending ? (
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      ) : (
+                        <>
+                          <span>Send Message</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </>
+                      )}
                     </button>
                   </form>
                 )}
