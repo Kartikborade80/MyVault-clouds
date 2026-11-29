@@ -15,7 +15,8 @@ import {
   ChevronRight,
   ChevronDown,
   Plus,
-  CheckCircle2
+  CheckCircle2,
+  Globe
 } from 'lucide-react';
 import vaultIcon3D from '../assets/vault-3d-icon.png';
 
@@ -34,7 +35,8 @@ export default function Sidebar({
   onOpenNewFolder,
   onLogout,
   onLogin = () => {},
-  onRegister = () => {}
+  onRegister = () => {},
+  onGoToHome = () => {}
 }) {
   const [foldersExpanded, setFoldersExpanded] = useState(true);
 
@@ -154,6 +156,15 @@ export default function Sidebar({
 
       {/* Bottom section: Settings, Notifications, Profile Card */}
       <div className="p-4 border-t border-slate-100 space-y-2 bg-[#F5F7FA]/70">
+        <button
+          onClick={onGoToHome}
+          className="w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-bold text-[#4D4D4D] hover:text-[#4CAF4F] hover:bg-white rounded-xl transition-colors"
+          title="Return to Public Website"
+        >
+          <Globe className="w-4 h-4 text-[#717171]" />
+          <span>Public Homepage</span>
+        </button>
+
         <button
           onClick={onOpenSettings}
           className="w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-bold text-[#4D4D4D] hover:text-[#263238] hover:bg-white rounded-xl transition-colors"

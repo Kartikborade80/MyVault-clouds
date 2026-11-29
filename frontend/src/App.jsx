@@ -52,11 +52,20 @@ import ShareModal from './components/ShareModal';
 import AuthModal from './components/AuthModal';
 import ProfileModal from './components/ProfileModal';
 import AdminModal from './components/AdminModal';
+import PublicHome from './components/PublicHome';
 import vaultIcon3D from './assets/vault-3d-icon.png';
 import cloudStorage3D from './assets/cloud-storage-3d.png';
 import securityShield3D from './assets/security-shield-3d.png';
 
 export default function App() {
+  // App Page: 'home' (public marketing homepage) | 'dashboard' (private locker) | 'share' (public share)
+  const [currentAppPage, setCurrentAppPage] = useState(() => {
+    const path = window.location.pathname;
+    if (path.startsWith('/share/')) return 'share';
+    if (path === '/dashboard') return 'dashboard';
+    return 'home';
+  });
+
   // Auth state
   const [user, setUser] = useState(() => {
     try {
@@ -143,6 +152,9 @@ export default function App() {
           setUser(session.user);
           const prof = await getProfile(session.user.id);
           if (prof) setProfile(prof);
+          if (window.location.pathname === '/dashboard') {
+            setCurrentAppPage('dashboard');
+          }
         } else {
           // Purge demo account session if present
           if (session?.user?.email === 'demo@myvault.com') {
@@ -151,6 +163,11 @@ export default function App() {
           localStorage.removeItem('myvault_active_user');
           setUser(null);
           setProfile(null);
+          if (window.location.pathname === '/dashboard') {
+            setCurrentAppPage('home');
+            setAuthModalTab('login');
+            setAuthModalOpen(true);
+          }
         }
       } catch (err) {
         console.error('Auth initialization error:', err);
@@ -167,9 +184,11 @@ export default function App() {
         const prof = await getProfile(session.user.id);
         setProfile(prof);
         setAuthModalOpen(false);
+        setCurrentAppPage('dashboard');
       } else if (event === 'SIGNED_OUT') {
         setUser(null);
         setProfile(null);
+        setCurrentAppPage('home');
       }
     });
 
@@ -514,6 +533,56 @@ export default function App() {
     );
   }
 
+  // 1. PUBLIC HOMEPAGE (Before Login or when exploring public site)
+  if (currentAppPage === 'home') {
+    return (
+      <>
+        <PublicHome
+          user={user}
+          onLogin={() => {
+            setAuthModalTab('login');
+            setAuthModalOpen(true);
+          }}
+          onSignUp={() => {
+            setAuthModalTab('register');
+            setAuthModalOpen(true);
+          }}
+          onGoToDashboard={() => {
+            if (!user) {
+              setAuthModalTab('login');
+              setAuthModalOpen(true);
+              return;
+            }
+            setCurrentAppPage('dashboard');
+          }}
+        />
+
+        {/* Authentication Modal */}
+        <AuthModal
+          isOpen={authModalOpen}
+          onClose={() => setAuthModalOpen(false)}
+          initialTab={authModalTab}
+          onAuthSuccess={async (newUser) => {
+            setUser(newUser);
+            const prof = await getProfile(newUser.id);
+            setProfile(prof);
+            setAuthModalOpen(false);
+            setCurrentAppPage('dashboard');
+            await loadUserData();
+          }}
+        />
+      </>
+    );
+  }
+
+  // 2. PROTECTED DASHBOARD CHECK: If logged out visitor tries to open dashboard directly
+  if (currentAppPage === 'dashboard' && !user) {
+    setCurrentAppPage('home');
+    setAuthModalTab('login');
+    setAuthModalOpen(true);
+    return null;
+  }
+
   // Find active folder details
   const activeFolder = folders.find((f) => f.id === activeFolderId);
 
@@ -596,6 +665,7 @@ export default function App() {
           setAuthModalTab('register');
           setAuthModalOpen(true);
         }}
+        onGoToHome={() => setCurrentAppPage('home')}
         onLogout={async () => {
           await signOut();
           setUser(null);
@@ -605,7 +675,7 @@ export default function App() {
           setSelectedDocument(null);
           setNotifications([]);
           setActivities([]);
-          await loadUserData();
+          setCurrentAppPage('home');
         }}
       />
 
