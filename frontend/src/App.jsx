@@ -87,6 +87,7 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState('login');
+  const [authModalError, setAuthModalError] = useState(null);
 
   // App Navigation & Views
   const [currentView, setCurrentView] = useState('dashboard');
@@ -144,16 +145,36 @@ export default function App() {
       }
     }
 
+    const searchParams = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const oauthError =
+      searchParams.get('error_description') ||
+      searchParams.get('error') ||
+      hashParams.get('error_description') ||
+      hashParams.get('error');
+    const isOAuthCallback = searchParams.has('code') || hashParams.has('access_token');
+
+    if (oauthError) {
+      setAuthModalError(oauthError);
+      setAuthModalTab('login');
+      setAuthModalOpen(true);
+      window.history.replaceState({}, '', path === '/dashboard' ? '/' : path);
+    }
+
     // Initialize Supabase Auth Session
     async function initAuth() {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (session?.user && session.user.email !== 'demo@myvault.com') {
+          localStorage.setItem('myvault_active_user', JSON.stringify(session.user));
           setUser(session.user);
           const prof = await getProfile(session.user.id);
           if (prof) setProfile(prof);
-          if (window.location.pathname === '/dashboard') {
+          if (window.location.pathname === '/dashboard' || isOAuthCallback) {
             setCurrentAppPage('dashboard');
+            if (isOAuthCallback) {
+              window.history.replaceState({}, '', '/');
+            }
           }
         } else {
           // Purge demo account session if present
@@ -180,12 +201,20 @@ export default function App() {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (session?.user && session.user.email !== 'demo@myvault.com') {
+        localStorage.setItem('myvault_active_user', JSON.stringify(session.user));
         setUser(session.user);
         const prof = await getProfile(session.user.id);
         setProfile(prof);
-        setAuthModalOpen(false);
-        setCurrentAppPage('dashboard');
+        if (event === 'SIGNED_IN') {
+          setAuthModalError(null);
+          setAuthModalOpen(false);
+          setCurrentAppPage('dashboard');
+          if (window.location.search.includes('code=') || window.location.hash.includes('access_token=')) {
+            window.history.replaceState({}, '', '/');
+          }
+        }
       } else if (event === 'SIGNED_OUT') {
+        localStorage.removeItem('myvault_active_user');
         setUser(null);
         setProfile(null);
         setCurrentAppPage('home');
@@ -194,6 +223,15 @@ export default function App() {
 
     return () => subscription.unsubscribe();
   }, []);
+
+  // Redirect unauthenticated users away from protected dashboard view
+  useEffect(() => {
+    if (!authLoading && currentAppPage === 'dashboard' && !user) {
+      setCurrentAppPage('home');
+      setAuthModalTab('login');
+      setAuthModalOpen(true);
+    }
+  }, [authLoading, currentAppPage, user]);
 
   // Fetch data whenever user, currentView, or activeFolderId changes
   useEffect(() => {
@@ -560,9 +598,14 @@ export default function App() {
         {/* Authentication Modal */}
         <AuthModal
           isOpen={authModalOpen}
-          onClose={() => setAuthModalOpen(false)}
+          onClose={() => {
+            setAuthModalOpen(false);
+            setAuthModalError(null);
+          }}
           initialTab={authModalTab}
+          initialError={authModalError}
           onAuthSuccess={async (newUser) => {
+            setAuthModalError(null);
             setUser(newUser);
             const prof = await getProfile(newUser.id);
             setProfile(prof);
@@ -575,11 +618,8 @@ export default function App() {
     );
   }
 
-  // 2. PROTECTED DASHBOARD CHECK: If logged out visitor tries to open dashboard directly
+  // 2. PROTECTED DASHBOARD CHECK: Handled by useEffect above when logged out
   if (currentAppPage === 'dashboard' && !user) {
-    setCurrentAppPage('home');
-    setAuthModalTab('login');
-    setAuthModalOpen(true);
     return null;
   }
 

@@ -76,10 +76,34 @@ export async function signIn({ email, password }) {
 }
 
 export async function signInWithGoogle() {
+  // Pre-check whether Google OAuth provider is enabled on Supabase so users are not sent to a raw JSON 400 error page
+  try {
+    const res = await fetch(`${supabaseUrl}/auth/v1/settings`, {
+      headers: { apikey: supabaseAnonKey }
+    });
+    if (res.ok) {
+      const settings = await res.json();
+      if (!settings?.external?.google) {
+        throw new Error(
+          'Google Sign-In is not enabled in Supabase Auth yet. Enable Google provider (Client ID & Secret) in Supabase Dashboard → Authentication → Providers → Google, or sign in with Email & Password.'
+        );
+      }
+    }
+  } catch (err) {
+    if (err.message?.includes('Google Sign-In is not enabled')) {
+      throw err;
+    }
+    // If settings check fails due to network/CORS, fall through to Supabase OAuth flow
+  }
+
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
-      redirectTo: window.location.origin
+      redirectTo: window.location.origin,
+      queryParams: {
+        access_type: 'offline',
+        prompt: 'select_account'
+      }
     }
   });
   if (error) throw error;

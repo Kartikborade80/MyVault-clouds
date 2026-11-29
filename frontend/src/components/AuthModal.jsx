@@ -17,6 +17,7 @@ export default function AuthModal({
   isOpen = true,
   onClose = null,
   initialTab = 'login',
+  initialError = null,
   onAuthSuccess
 }) {
   const [tab, setTab] = useState(initialTab); // 'login' | 'register' | 'forgot'
@@ -27,7 +28,7 @@ export default function AuthModal({
   const [country, setCountry] = useState('India');
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(initialError);
   const [message, setMessage] = useState(null);
 
   useEffect(() => {
@@ -35,6 +36,12 @@ export default function AuthModal({
       setTab(initialTab);
     }
   }, [initialTab]);
+
+  useEffect(() => {
+    if (initialError) {
+      setError(initialError);
+    }
+  }, [initialError]);
 
   if (!isOpen) return null;
 
