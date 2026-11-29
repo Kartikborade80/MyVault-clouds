@@ -1,0 +1,8 @@
+node_modules/
+**/node_modules/
+.chrome-debug/
+.chrome-temp/
+*.log
+screenshot*.png
+.DS_Store
+Thumbs.db
