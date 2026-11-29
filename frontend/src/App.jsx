@@ -17,7 +17,8 @@ import {
   Download,
   AlertTriangle,
   AlertCircle,
-  X
+  X,
+  ArrowRight
 } from 'lucide-react';
 import {
   supabase,
