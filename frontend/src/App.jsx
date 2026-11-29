@@ -60,7 +60,14 @@ export default function App() {
   const [user, setUser] = useState(() => {
     try {
       const saved = localStorage.getItem('myvault_active_user');
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.email === 'demo@myvault.com') {
+          localStorage.removeItem('myvault_active_user');
+          return null;
+        }
+        return parsed;
+      }
       return null;
     } catch (e) {
       return null;
@@ -68,6 +75,8 @@ export default function App() {
   });
   const [profile, setProfile] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalTab, setAuthModalTab] = useState('login');
 
   // App Navigation & Views
   const [currentView, setCurrentView] = useState('dashboard');
@@ -129,11 +138,16 @@ export default function App() {
     async function initAuth() {
       try {
         const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user) {
+        if (session?.user && session.user.email !== 'demo@myvault.com') {
           setUser(session.user);
           const prof = await getProfile(session.user.id);
           if (prof) setProfile(prof);
         } else {
+          // Purge demo account session if present
+          if (session?.user?.email === 'demo@myvault.com') {
+            await supabase.auth.signOut();
+          }
+          localStorage.removeItem('myvault_active_user');
           setUser(null);
           setProfile(null);
         }
@@ -147,10 +161,11 @@ export default function App() {
     initAuth();
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (session?.user) {
+      if (session?.user && session.user.email !== 'demo@myvault.com') {
         setUser(session.user);
         const prof = await getProfile(session.user.id);
         setProfile(prof);
+        setAuthModalOpen(false);
       } else if (event === 'SIGNED_OUT') {
         setUser(null);
         setProfile(null);
@@ -162,12 +177,30 @@ export default function App() {
 
   // Fetch data whenever user, currentView, or activeFolderId changes
   useEffect(() => {
-    if (user) {
-      loadUserData();
-    }
+    loadUserData();
   }, [user, currentView, activeFolderId, sortOption, selectedCategoryFilter, selectedFormatFilter, searchQuery]);
 
   async function loadUserData() {
+    if (!user) {
+      setFolders([
+        { id: 'preview-1', name: 'Identity Documents', color: '#4CAF4F', file_count: 0 },
+        { id: 'preview-2', name: 'Financial Records', color: '#2E7D32', file_count: 0 },
+        { id: 'preview-3', name: 'Work & Projects', color: '#10B981', file_count: 0 },
+        { id: 'preview-4', name: 'Personal Vault', color: '#3B82F6', file_count: 0 }
+      ]);
+      setCategories([
+        { id: 'c1', name: 'Identity Documents' },
+        { id: 'c2', name: 'Financial Records' },
+        { id: 'c3', name: 'Work & Projects' },
+        { id: 'c4', name: 'Personal Vault' }
+      ]);
+      setDocuments([]);
+      setSelectedDocument(null);
+      setNotifications([]);
+      setActivities([]);
+      return;
+    }
+
     setLoadingDocs(true);
     try {
       // 1. Load folders
@@ -480,19 +513,6 @@ export default function App() {
     );
   }
 
-  // If user not signed in
-  if (!user) {
-    return (
-      <AuthModal
-        onAuthSuccess={async (newUser) => {
-          setUser(newUser);
-          const prof = await getProfile(newUser.id);
-          setProfile(prof);
-        }}
-      />
-    );
-  }
-
   // Find active folder details
   const activeFolder = folders.find((f) => f.id === activeFolderId);
 
@@ -535,10 +555,46 @@ export default function App() {
         user={user}
         profile={profile}
         unreadNotificationsCount={unreadNotifCount}
-        onOpenNotifications={() => setNotificationsModalOpen(true)}
-        onOpenProfile={() => setProfileModalOpen(true)}
-        onOpenSettings={() => setProfileModalOpen(true)}
-        onOpenNewFolder={() => setNewFolderModalOpen(true)}
+        onOpenNotifications={() => {
+          if (!user) {
+            setAuthModalTab('login');
+            setAuthModalOpen(true);
+            return;
+          }
+          setNotificationsModalOpen(true);
+        }}
+        onOpenProfile={() => {
+          if (!user) {
+            setAuthModalTab('login');
+            setAuthModalOpen(true);
+            return;
+          }
+          setProfileModalOpen(true);
+        }}
+        onOpenSettings={() => {
+          if (!user) {
+            setAuthModalTab('login');
+            setAuthModalOpen(true);
+            return;
+          }
+          setProfileModalOpen(true);
+        }}
+        onOpenNewFolder={() => {
+          if (!user) {
+            setAuthModalTab('login');
+            setAuthModalOpen(true);
+            return;
+          }
+          setNewFolderModalOpen(true);
+        }}
+        onLogin={() => {
+          setAuthModalTab('login');
+          setAuthModalOpen(true);
+        }}
+        onRegister={() => {
+          setAuthModalTab('register');
+          setAuthModalOpen(true);
+        }}
         onLogout={async () => {
           await signOut();
           setUser(null);
@@ -548,6 +604,7 @@ export default function App() {
           setSelectedDocument(null);
           setNotifications([]);
           setActivities([]);
+          await loadUserData();
         }}
       />
 
@@ -555,6 +612,7 @@ export default function App() {
       <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
         {/* Header with Breadcrumbs, Search, Filter, Upload Button */}
         <Header
+          user={user}
           breadcrumbs={breadcrumbs}
           title={
             currentView === 'dashboard'
@@ -576,8 +634,30 @@ export default function App() {
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
           onOpenFilter={() => setFilterModalOpen(true)}
-          onOpenUpload={() => setUploadModalOpen(true)}
-          onOpenNewFolder={() => setNewFolderModalOpen(true)}
+          onOpenUpload={() => {
+            if (!user) {
+              setAuthModalTab('login');
+              setAuthModalOpen(true);
+              return;
+            }
+            setUploadModalOpen(true);
+          }}
+          onOpenNewFolder={() => {
+            if (!user) {
+              setAuthModalTab('login');
+              setAuthModalOpen(true);
+              return;
+            }
+            setNewFolderModalOpen(true);
+          }}
+          onLogin={() => {
+            setAuthModalTab('login');
+            setAuthModalOpen(true);
+          }}
+          onRegister={() => {
+            setAuthModalTab('register');
+            setAuthModalOpen(true);
+          }}
           onShareFolder={() => {
             if (selectedDocument) setShareDocument(selectedDocument);
           }}
@@ -617,6 +697,44 @@ export default function App() {
           {/* Nexcent-Inspired Hero Showcase on Dashboard */}
           {currentView === 'dashboard' && (
             <div className="mb-8">
+              {/* Guest Welcome Banner if not logged in */}
+              {!user && (
+                <div className="mb-6 p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-[#E8F5E9] via-white to-emerald-50/50 border border-[#C8E6C9] flex flex-col sm:flex-row items-center justify-between gap-4 shadow-2xs">
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 rounded-2xl bg-white shadow-xs border border-[#C8E6C9] flex items-center justify-center p-2 flex-shrink-0">
+                      <img src={vaultIcon3D} alt="MyVault" className="w-full h-full object-contain" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-extrabold text-[#263238]">Welcome to MyVault Cloud Locker</h3>
+                      <p className="text-xs text-[#717171] mt-0.5 font-semibold">
+                        Get 1 GB free encrypted cloud storage. Sign in or create a free account to upload and organize documents.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2.5 w-full sm:w-auto flex-shrink-0">
+                    <button
+                      onClick={() => {
+                        setAuthModalTab('login');
+                        setAuthModalOpen(true);
+                      }}
+                      className="flex-1 sm:flex-none px-4 py-2 text-xs font-bold text-[#263238] bg-white hover:bg-slate-50 border border-slate-200 rounded-xl transition-all shadow-2xs"
+                    >
+                      Sign In
+                    </button>
+                    <button
+                      onClick={() => {
+                        setAuthModalTab('register');
+                        setAuthModalOpen(true);
+                      }}
+                      className="flex-1 sm:flex-none px-5 py-2 text-xs font-extrabold text-white bg-[#4CAF4F] hover:bg-[#388E3C] rounded-xl transition-all shadow-xs flex items-center gap-1.5"
+                    >
+                      <span>Create Account</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* Main Hero Banner with Dual-Tone Heading */}
               <div className="p-8 sm:p-10 rounded-2xl bg-[#F5F7FA] border border-slate-200/80 shadow-2xs relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-8">
                 <div className="relative z-10 max-w-xl">
@@ -629,20 +747,47 @@ export default function App() {
                   </p>
 
                   <div className="mt-6 flex flex-wrap items-center gap-3.5">
-                    <button
-                      onClick={() => setUploadModalOpen(true)}
-                      className="px-7 py-3 bg-[#4CAF4F] hover:bg-[#388E3C] text-white rounded-lg text-sm font-extrabold transition-all shadow-sm hover:shadow-md flex items-center gap-2 active:scale-95"
-                    >
-                      <span>Upload Document</span>
-                      <Plus className="w-4 h-4" />
-                    </button>
+                    {!user ? (
+                      <>
+                        <button
+                          onClick={() => {
+                            setAuthModalTab('register');
+                            setAuthModalOpen(true);
+                          }}
+                          className="px-7 py-3 bg-[#4CAF4F] hover:bg-[#388E3C] text-white rounded-lg text-sm font-extrabold transition-all shadow-sm hover:shadow-md flex items-center gap-2 active:scale-95"
+                        >
+                          <span>Register Free (1 GB)</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </button>
 
-                    <button
-                      onClick={() => setNewFolderModalOpen(true)}
-                      className="px-6 py-3 bg-white hover:bg-slate-50 text-[#4D4D4D] hover:text-[#263238] rounded-lg text-sm font-bold transition-all border border-slate-200 shadow-2xs"
-                    >
-                      <span>New Folder</span>
-                    </button>
+                        <button
+                          onClick={() => {
+                            setAuthModalTab('login');
+                            setAuthModalOpen(true);
+                          }}
+                          className="px-6 py-3 bg-white hover:bg-slate-50 text-[#4D4D4D] hover:text-[#263238] rounded-lg text-sm font-bold transition-all border border-slate-200 shadow-2xs"
+                        >
+                          <span>Sign In</span>
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => setUploadModalOpen(true)}
+                          className="px-7 py-3 bg-[#4CAF4F] hover:bg-[#388E3C] text-white rounded-lg text-sm font-extrabold transition-all shadow-sm hover:shadow-md flex items-center gap-2 active:scale-95"
+                        >
+                          <span>Upload Document</span>
+                          <Plus className="w-4 h-4" />
+                        </button>
+
+                        <button
+                          onClick={() => setNewFolderModalOpen(true)}
+                          className="px-6 py-3 bg-white hover:bg-slate-50 text-[#4D4D4D] hover:text-[#263238] rounded-lg text-sm font-bold transition-all border border-slate-200 shadow-2xs"
+                        >
+                          <span>New Folder</span>
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
 
@@ -834,6 +979,20 @@ export default function App() {
       />
 
       {/* MODALS */}
+
+      {/* Authentication Modal (Sign In / Register / Google OAuth) */}
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        initialTab={authModalTab}
+        onAuthSuccess={async (newUser) => {
+          setUser(newUser);
+          const prof = await getProfile(newUser.id);
+          setProfile(prof);
+          setAuthModalOpen(false);
+          await loadUserData();
+        }}
+      />
 
       {/* Document In-App Preview Modal */}
       {previewDocument && (

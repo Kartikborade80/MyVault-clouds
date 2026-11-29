@@ -20,12 +20,19 @@ export async function ensureAuth() {
   try {
     const { data: { session } } = await supabase.auth.getSession();
     if (session?.user) {
+      if (session.user.email === 'demo@myvault.com') {
+        // Purge legacy demo auto-session
+        await supabase.auth.signOut();
+        localStorage.removeItem('myvault_active_user');
+        return null;
+      }
       localStorage.setItem('myvault_active_user', JSON.stringify(session.user));
       return session.user;
     }
   } catch (err) {
     console.warn('ensureAuth warning:', err);
   }
+  localStorage.removeItem('myvault_active_user');
   return null;
 }
 
@@ -65,6 +72,17 @@ export async function signIn({ email, password }) {
     localStorage.setItem('myvault_active_user', JSON.stringify(data.user));
     await recordActivity('Login', `User signed in successfully from ${navigator.userAgent.slice(0, 50)}`);
   }
+  return data;
+}
+
+export async function signInWithGoogle() {
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: window.location.origin
+    }
+  });
+  if (error) throw error;
   return data;
 }
 

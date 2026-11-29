@@ -23,7 +23,10 @@ export default function Header({
   onShareFolder,
   viewMode,
   setViewMode,
-  onBack
+  onBack,
+  user = null,
+  onLogin = () => {},
+  onRegister = () => {}
 }) {
   return (
     <header className="px-8 pt-8 pb-6 bg-white border-b border-slate-100">
@@ -60,35 +63,55 @@ export default function Header({
 
         {/* Action Buttons styled like Nexcent */}
         <div className="flex items-center gap-3">
-          {onOpenNewFolder && (
-            <button
-              onClick={onOpenNewFolder}
-              className="px-4 py-2.5 text-sm font-bold text-[#4D4D4D] hover:text-[#263238] bg-white hover:bg-slate-50 rounded-lg border border-slate-200 transition-all flex items-center gap-2 shadow-xs"
-            >
-              <FolderPlus className="w-4 h-4 text-[#4CAF4F]" />
-              <span>New folder</span>
-            </button>
-          )}
+          {!user ? (
+            <>
+              <button
+                onClick={onLogin}
+                className="px-4 py-2.5 text-sm font-extrabold text-[#263238] hover:text-[#4CAF4F] bg-white hover:bg-slate-50 rounded-lg border border-slate-200 transition-colors shadow-2xs"
+              >
+                Sign In
+              </button>
+              <button
+                onClick={onRegister}
+                className="px-5 py-2.5 text-sm font-extrabold bg-[#4CAF4F] hover:bg-[#388E3C] text-white rounded-lg transition-all flex items-center gap-1.5 shadow-sm hover:shadow active:scale-95"
+              >
+                <span>Register Now</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </>
+          ) : (
+            <>
+              {onOpenNewFolder && (
+                <button
+                  onClick={onOpenNewFolder}
+                  className="px-4 py-2.5 text-sm font-bold text-[#4D4D4D] hover:text-[#263238] bg-white hover:bg-slate-50 rounded-lg border border-slate-200 transition-all flex items-center gap-2 shadow-xs"
+                >
+                  <FolderPlus className="w-4 h-4 text-[#4CAF4F]" />
+                  <span>New folder</span>
+                </button>
+              )}
 
-          {onShareFolder && (
-            <button
-              onClick={onShareFolder}
-              className="px-4 py-2.5 text-sm font-bold text-[#4D4D4D] hover:text-[#263238] bg-white hover:bg-slate-50 rounded-lg border border-slate-200 transition-all flex items-center gap-2 shadow-xs"
-            >
-              <Share2 className="w-4 h-4 text-[#4CAF4F]" />
-              <span>Share</span>
-            </button>
-          )}
+              {onShareFolder && (
+                <button
+                  onClick={onShareFolder}
+                  className="px-4 py-2.5 text-sm font-bold text-[#4D4D4D] hover:text-[#263238] bg-white hover:bg-slate-50 rounded-lg border border-slate-200 transition-all flex items-center gap-2 shadow-xs"
+                >
+                  <Share2 className="w-4 h-4 text-[#4CAF4F]" />
+                  <span>Share</span>
+                </button>
+              )}
 
-          {/* Nexcent Signature Green Primary Button */}
-          <button
-            onClick={onOpenUpload}
-            className="px-6 py-2.5 text-sm font-extrabold bg-[#4CAF4F] hover:bg-[#388E3C] text-white rounded-lg transition-all flex items-center gap-2 shadow-sm hover:shadow-md active:scale-95"
-          >
-            <Upload className="w-4 h-4" />
-            <span>Upload Document</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
+              {/* Nexcent Signature Green Primary Button */}
+              <button
+                onClick={onOpenUpload}
+                className="px-6 py-2.5 text-sm font-extrabold bg-[#4CAF4F] hover:bg-[#388E3C] text-white rounded-lg transition-all flex items-center gap-2 shadow-sm hover:shadow-md active:scale-95"
+              >
+                <Upload className="w-4 h-4" />
+                <span>Upload Document</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </>
+          )}
         </div>
       </div>
 

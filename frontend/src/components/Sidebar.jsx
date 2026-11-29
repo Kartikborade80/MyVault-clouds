@@ -32,7 +32,9 @@ export default function Sidebar({
   onOpenProfile,
   onOpenSettings,
   onOpenNewFolder,
-  onLogout
+  onLogout,
+  onLogin = () => {},
+  onRegister = () => {}
 }) {
   const [foldersExpanded, setFoldersExpanded] = useState(true);
 
@@ -175,44 +177,72 @@ export default function Sidebar({
           )}
         </button>
 
-        {/* User Profile Card */}
+        {/* User Profile Card / Guest Actions */}
         <div className="pt-2">
-          <div
-            onClick={onOpenProfile}
-            className="flex items-center justify-between p-3 rounded-xl bg-white border border-slate-200/80 hover:border-slate-300 cursor-pointer transition-all shadow-xs group"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-full bg-[#E8F5E9] text-[#2E7D32] flex items-center justify-center font-black text-sm overflow-hidden flex-shrink-0 border border-[#C8E6C9]">
-                {profile?.avatar_url ? (
-                  <img src={profile.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
-                ) : (
-                  <span>{(profile?.full_name || user?.email || 'U').charAt(0).toUpperCase()}</span>
-                )}
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <p className="text-sm font-extrabold text-[#263238] truncate">
-                    {profile?.full_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'User'}
-                  </p>
-                  <CheckCircle2 className="w-4 h-4 text-[#4CAF4F] flex-shrink-0" />
+          {!user ? (
+            <div className="p-3 rounded-xl bg-white border border-slate-200/80 shadow-xs space-y-2.5">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-[#E8F5E9] text-[#2E7D32] flex items-center justify-center font-bold text-xs border border-[#C8E6C9]">
+                  G
                 </div>
-                <p className="text-xs text-[#717171] truncate font-medium">
-                  {user?.email || ''}
-                </p>
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-[#263238] truncate">Guest Visitor</p>
+                  <p className="text-[10px] text-[#717171] font-medium">1 GB Vault Ready</p>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={onLogin}
+                  className="flex-1 py-1.5 px-2 bg-slate-100 hover:bg-slate-200 text-[#263238] rounded-lg text-xs font-bold transition-colors text-center"
+                >
+                  Log In
+                </button>
+                <button
+                  onClick={onRegister}
+                  className="flex-1 py-1.5 px-2 bg-[#4CAF4F] hover:bg-[#388E3C] text-white rounded-lg text-xs font-bold transition-colors text-center shadow-2xs"
+                >
+                  Sign Up
+                </button>
               </div>
             </div>
-
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onLogout();
-              }}
-              className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors ml-1"
-              title="Sign Out"
+          ) : (
+            <div
+              onClick={onOpenProfile}
+              className="flex items-center justify-between p-3 rounded-xl bg-white border border-slate-200/80 hover:border-slate-300 cursor-pointer transition-all shadow-xs group"
             >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-full bg-[#E8F5E9] text-[#2E7D32] flex items-center justify-center font-black text-sm overflow-hidden flex-shrink-0 border border-[#C8E6C9]">
+                  {profile?.avatar_url ? (
+                    <img src={profile.avatar_url} alt="Avatar" className="w-full h-full object-cover" />
+                  ) : (
+                    <span>{(profile?.full_name || user?.email || 'U').charAt(0).toUpperCase()}</span>
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-sm font-extrabold text-[#263238] truncate">
+                      {profile?.full_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'User'}
+                    </p>
+                    <CheckCircle2 className="w-4 h-4 text-[#4CAF4F] flex-shrink-0" />
+                  </div>
+                  <p className="text-xs text-[#717171] truncate font-medium">
+                    {user?.email || ''}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onLogout();
+                }}
+                className="p-1.5 text-slate-400 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition-colors ml-1"
+                title="Sign Out"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </aside>
