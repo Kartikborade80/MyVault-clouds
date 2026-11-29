@@ -16,7 +16,8 @@ import {
   ChevronDown,
   Plus,
   CheckCircle2,
-  Globe
+  Globe,
+  HelpCircle
 } from 'lucide-react';
 import vaultIcon3D from '../assets/vault-3d-icon.png';
 
@@ -29,7 +30,9 @@ export default function Sidebar({
   user,
   profile,
   unreadNotificationsCount = 0,
+  openTicketsCount = 0,
   onOpenNotifications,
+  onOpenSupport,
   onOpenProfile,
   onOpenSettings,
   onOpenNewFolder,
@@ -187,6 +190,24 @@ export default function Sidebar({
             </span>
           )}
         </button>
+
+        {user && onOpenSupport && (
+          <button
+            onClick={onOpenSupport}
+            className="w-full flex items-center justify-between px-3.5 py-2.5 text-sm font-bold text-[#4D4D4D] hover:text-[#2E7D32] hover:bg-[#E8F5E9]/60 rounded-xl transition-colors"
+            title="Open Help & Support Tickets"
+          >
+            <div className="flex items-center gap-3">
+              <HelpCircle className="w-4 h-4 text-[#4CAF4F]" />
+              <span>Help & Support</span>
+            </div>
+            {openTicketsCount > 0 && (
+              <span className="px-2.5 py-0.5 text-xs font-bold bg-[#4CAF4F] text-white rounded-full">
+                {openTicketsCount}
+              </span>
+            )}
+          </button>
+        )}
 
         {/* User Profile Card / Guest Actions */}
         <div className="pt-2">

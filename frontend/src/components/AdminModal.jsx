@@ -12,14 +12,20 @@ import {
   CheckCircle2,
   Clock,
   AlertCircle,
-  ExternalLink
+  ExternalLink,
+  LifeBuoy,
+  Send
 } from 'lucide-react';
 import {
   supabase,
   getAdminUserSummaries,
   getContactEnquiries,
   updateContactEnquiry,
-  deleteContactEnquiry
+  deleteContactEnquiry,
+  getAllSupportTicketsAdmin,
+  updateAdminTicketStatus,
+  addSupportTicketReply,
+  deleteAdminTicket
 } from '../supabaseClient';
 
 function formatBytes(bytes = 0) {
@@ -43,17 +49,35 @@ const STATUS_LABEL_MAP = {
   resolved: 'Resolved'
 };
 
+const TICKET_STATUS_BADGE_MAP = {
+  open: 'bg-amber-50 text-amber-700 border-amber-200',
+  in_progress: 'bg-blue-50 text-blue-700 border-blue-200',
+  resolved: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  closed: 'bg-slate-100 text-slate-600 border-slate-200'
+};
+
+const TICKET_STATUS_LABEL_MAP = {
+  open: 'Open',
+  in_progress: 'In Progress',
+  resolved: 'Resolved',
+  closed: 'Closed'
+};
+
 export default function AdminModal({ isOpen, onClose }) {
-  const [activeTab, setActiveTab] = useState('enquiries'); // 'enquiries' | 'users'
+  const [activeTab, setActiveTab] = useState('tickets'); // 'tickets' | 'enquiries' | 'users'
   const [users, setUsers] = useState([]);
   const [enquiries, setEnquiries] = useState([]);
+  const [tickets, setTickets] = useState([]);
   const [statusFilter, setStatusFilter] = useState('all');
+  const [ticketFilter, setTicketFilter] = useState('all');
+  const [replyDrafts, setReplyDrafts] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedUser, setSelectedUser] = useState(null);
   const [newQuotaGb, setNewQuotaGb] = useState('1');
   const [saving, setSaving] = useState(false);
   const [updatingEnquiryId, setUpdatingEnquiryId] = useState(null);
+  const [updatingTicketId, setUpdatingTicketId] = useState(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -65,12 +89,14 @@ export default function AdminModal({ isOpen, onClose }) {
     setLoading(true);
     setError(null);
     try {
-      const [userRows, enquiryRows] = await Promise.all([
+      const [userRows, enquiryRows, ticketRows] = await Promise.all([
         getAdminUserSummaries(),
-        getContactEnquiries()
+        getContactEnquiries(),
+        getAllSupportTicketsAdmin()
       ]);
       setUsers(userRows);
       setEnquiries(enquiryRows);
+      setTickets(ticketRows);
     } catch (err) {
       console.error('Failed to load admin data:', err);
       setError(err.message || 'Failed to load admin data. Ensure your account has admin privileges.');
@@ -142,11 +168,75 @@ export default function AdminModal({ isOpen, onClose }) {
     }
   };
 
+  const handleTicketStatusChange = async (ticketId, nextStatus) => {
+    setUpdatingTicketId(ticketId);
+    setError(null);
+    try {
+      const updated = await updateAdminTicketStatus(ticketId, nextStatus);
+      setTickets((prev) => prev.map((t) => (t.id === ticketId ? updated : t)));
+    } catch (e) {
+      console.error('Failed to update ticket status:', e);
+      setError(e.message || 'Failed to update ticket status.');
+    } finally {
+      setUpdatingTicketId(null);
+    }
+  };
+
+  const handleAdminTicketReply = async (e, ticketId) => {
+    e.preventDefault();
+    const message = (replyDrafts[ticketId] || '').trim();
+    if (!message) return;
+    setUpdatingTicketId(ticketId);
+    setError(null);
+    try {
+      const reply = await addSupportTicketReply({
+        ticketId,
+        message,
+        senderRole: 'admin'
+      });
+      setReplyDrafts((prev) => ({ ...prev, [ticketId]: '' }));
+      setTickets((prev) =>
+        prev.map((t) =>
+          t.id === ticketId
+            ? {
+                ...t,
+                updated_at: new Date().toISOString(),
+                ticket_replies: [...(t.ticket_replies || []), reply]
+              }
+            : t
+        )
+      );
+    } catch (err) {
+      console.error('Failed to send ticket reply:', err);
+      setError(err.message || 'Failed to send reply.');
+    } finally {
+      setUpdatingTicketId(null);
+    }
+  };
+
+  const handleDeleteTicket = async (ticketId) => {
+    setUpdatingTicketId(ticketId);
+    setError(null);
+    try {
+      await deleteAdminTicket(ticketId);
+      setTickets((prev) => prev.filter((t) => t.id !== ticketId));
+    } catch (err) {
+      console.error('Failed to delete ticket:', err);
+      setError(err.message || 'Failed to delete ticket.');
+    } finally {
+      setUpdatingTicketId(null);
+    }
+  };
+
   if (!isOpen) return null;
 
   const newEnquiryCount = enquiries.filter((e) => e.status === 'new').length;
+  const openTicketsCount = tickets.filter((t) => t.status === 'open' || t.status === 'in_progress').length;
   const filteredEnquiries =
     statusFilter === 'all' ? enquiries : enquiries.filter((e) => e.status === statusFilter);
+  const filteredTickets =
+    ticketFilter === 'all' ? tickets : tickets.filter((t) => t.status === ticketFilter);
+  const usersById = new Map(users.map((u) => [u.id, u]));
   const totalDocsCount = users.reduce((sum, u) => sum + Number(u.doc_count || 0), 0);
 
   return (
@@ -185,7 +275,29 @@ export default function AdminModal({ isOpen, onClose }) {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-2 px-6 pt-4 border-b border-slate-100 bg-white">
+        <div className="flex flex-wrap items-center gap-2 px-6 pt-4 border-b border-slate-100 bg-white">
+          <button
+            type="button"
+            onClick={() => setActiveTab('tickets')}
+            className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors flex items-center gap-2 ${
+              activeTab === 'tickets'
+                ? 'border-[#4CAF4F] text-[#263238]'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <LifeBuoy className="w-3.5 h-3.5" />
+            <span>Support Tickets</span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                openTicketsCount > 0
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              {openTicketsCount > 0 ? `${openTicketsCount} active` : tickets.length}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={() => setActiveTab('enquiries')}
@@ -236,6 +348,170 @@ export default function AdminModal({ isOpen, onClose }) {
 
           {loading ? (
             <div className="py-12 text-center text-xs text-slate-400">Loading admin dashboard data...</div>
+          ) : activeTab === 'tickets' ? (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+                  {[
+                    { id: 'all', label: `All (${tickets.length})` },
+                    { id: 'open', label: `Open (${tickets.filter((t) => t.status === 'open').length})` },
+                    {
+                      id: 'in_progress',
+                      label: `In Progress (${tickets.filter((t) => t.status === 'in_progress').length})`
+                    },
+                    {
+                      id: 'resolved',
+                      label: `Resolved (${tickets.filter((t) => t.status === 'resolved').length})`
+                    },
+                    { id: 'closed', label: `Closed (${tickets.filter((t) => t.status === 'closed').length})` }
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setTicketFilter(f.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                        ticketFilter === f.id
+                          ? 'bg-white text-slate-900 shadow-2xs'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {filteredTickets.length === 0 ? (
+                <div className="py-14 text-center bg-slate-50/70 rounded-2xl border border-slate-100">
+                  <LifeBuoy className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                  <p className="text-sm font-bold text-slate-700">No support tickets found</p>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Issue tickets raised by logged-in users from their dashboard Help Center appear here.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {filteredTickets.map((ticket) => {
+                    const ticketUser = usersById.get(ticket.user_id);
+                    const isUpdating = updatingTicketId === ticket.id;
+                    return (
+                      <div
+                        key={ticket.id}
+                        className="p-4 rounded-2xl border border-slate-200/80 bg-white space-y-3"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-xs font-black text-[#4CAF4F]">
+                                {ticket.ticket_number}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                  TICKET_STATUS_BADGE_MAP[ticket.status] || TICKET_STATUS_BADGE_MAP.open
+                                }`}
+                              >
+                                {TICKET_STATUS_LABEL_MAP[ticket.status] || ticket.status}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700">
+                                {ticket.category}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-sky-50 text-sky-700">
+                                {ticket.priority}
+                              </span>
+                            </div>
+                            <h4 className="text-sm font-extrabold text-slate-900">{ticket.subject}</h4>
+                            <p className="text-xs text-slate-500">
+                              From:{' '}
+                              <span className="font-semibold text-slate-800">
+                                {ticketUser?.full_name || 'Vault User'} ({ticketUser?.email || ticket.user_id})
+                              </span>
+                              {' • '}
+                              {new Date(ticket.created_at).toLocaleString()}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <select
+                              value={ticket.status}
+                              disabled={isUpdating}
+                              onChange={(e) => handleTicketStatusChange(ticket.id, e.target.value)}
+                              className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#4CAF4F]/20"
+                            >
+                              <option value="open">Open</option>
+                              <option value="in_progress">In Progress</option>
+                              <option value="resolved">Resolved</option>
+                              <option value="closed">Closed</option>
+                            </select>
+
+                            <button
+                              type="button"
+                              disabled={isUpdating}
+                              onClick={() => handleDeleteTicket(ticket.id)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                              title="Delete ticket"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <p className="text-xs text-slate-700 bg-slate-50 rounded-xl p-3 border border-slate-100 whitespace-pre-wrap leading-relaxed">
+                          {ticket.description}
+                        </p>
+
+                        {(ticket.ticket_replies || []).length > 0 && (
+                          <div className="space-y-2 pl-3 border-l-2 border-slate-200">
+                            {ticket.ticket_replies.map((rep) => (
+                              <div
+                                key={rep.id}
+                                className={`p-2.5 rounded-xl text-xs ${
+                                  rep.sender_role === 'admin'
+                                    ? 'bg-[#E8F5E9]/60 text-[#263238]'
+                                    : 'bg-slate-50 text-slate-700'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between text-[10px] font-bold mb-0.5">
+                                  <span className={rep.sender_role === 'admin' ? 'text-[#2E7D32]' : 'text-slate-600'}>
+                                    {rep.sender_role === 'admin' ? 'Admin Support Reply' : 'User Follow-up'}
+                                  </span>
+                                  <span className="text-slate-400">
+                                    {new Date(rep.created_at).toLocaleString()}
+                                  </span>
+                                </div>
+                                <p className="whitespace-pre-wrap">{rep.message}</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        <form
+                          onSubmit={(e) => handleAdminTicketReply(e, ticket.id)}
+                          className="flex items-center gap-2 pt-1"
+                        >
+                          <input
+                            type="text"
+                            value={replyDrafts[ticket.id] || ''}
+                            onChange={(e) =>
+                              setReplyDrafts((prev) => ({ ...prev, [ticket.id]: e.target.value }))
+                            }
+                            placeholder="Write a support response to this user..."
+                            className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4CAF4F]/20 focus:border-[#4CAF4F]"
+                          />
+                          <button
+                            type="submit"
+                            disabled={isUpdating || !(replyDrafts[ticket.id] || '').trim()}
+                            className="px-3.5 py-1.5 bg-[#4CAF4F] hover:bg-[#388E3C] disabled:opacity-50 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
+                          >
+                            <Send className="w-3 h-3" />
+                            <span>Reply</span>
+                          </button>
+                        </form>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           ) : activeTab === 'enquiries' ? (
             <div className="space-y-4">
               {/* Filter Bar */}

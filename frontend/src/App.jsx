@@ -18,7 +18,8 @@ import {
   AlertTriangle,
   AlertCircle,
   X,
-  ArrowRight
+  ArrowRight,
+  HelpCircle
 } from 'lucide-react';
 import {
   supabase,
@@ -38,7 +39,8 @@ import {
   signOut,
   getNotifications,
   markAllNotificationsRead,
-  getActivityLogs
+  getActivityLogs,
+  getMySupportTickets
 } from './supabaseClient';
 
 import Sidebar from './components/Sidebar';
@@ -52,6 +54,7 @@ import ShareModal from './components/ShareModal';
 import AuthModal from './components/AuthModal';
 import ProfileModal from './components/ProfileModal';
 import AdminModal from './components/AdminModal';
+import SupportModal from './components/SupportModal';
 import PublicHome from './components/PublicHome';
 import vaultIcon3D from './assets/vault-3d-icon.png';
 import cloudStorage3D from './assets/cloud-storage-3d.png';
@@ -121,6 +124,8 @@ export default function App() {
   const [newFolderError, setNewFolderError] = useState(null);
   const [notificationsModalOpen, setNotificationsModalOpen] = useState(false);
   const [activityModalOpen, setActivityModalOpen] = useState(false);
+  const [supportModalOpen, setSupportModalOpen] = useState(false);
+  const [openTicketsCount, setOpenTicketsCount] = useState(0);
 
   // Notifications & Activity
   const [notifications, setNotifications] = useState([]);
@@ -217,6 +222,8 @@ export default function App() {
         localStorage.removeItem('myvault_active_user');
         setUser(null);
         setProfile(null);
+        setOpenTicketsCount(0);
+        setSupportModalOpen(false);
         setCurrentAppPage('home');
       }
     });
@@ -256,6 +263,8 @@ export default function App() {
       setSelectedDocument(null);
       setNotifications([]);
       setActivities([]);
+      setOpenTicketsCount(0);
+      setSupportModalOpen(false);
       return;
     }
 
@@ -285,12 +294,17 @@ export default function App() {
         setSelectedDocument(docs[0]);
       }
 
-      // 4. Load notifications & activities
-      const notifs = await getNotifications();
+      // 4. Load notifications, activities & open support ticket badge count
+      const [notifs, acts, tickets] = await Promise.all([
+        getNotifications(),
+        getActivityLogs(),
+        getMySupportTickets()
+      ]);
       setNotifications(notifs);
-
-      const acts = await getActivityLogs();
       setActivities(acts);
+      setOpenTicketsCount(
+        tickets.filter((t) => t.status === 'open' || t.status === 'in_progress').length
+      );
     } catch (err) {
       console.error('Failed to load user data:', err);
     } finally {
@@ -665,6 +679,10 @@ export default function App() {
         user={user}
         profile={profile}
         unreadNotificationsCount={unreadNotifCount}
+        openTicketsCount={openTicketsCount}
+        onOpenSupport={() => {
+          if (user) setSupportModalOpen(true);
+        }}
         onOpenNotifications={() => {
           if (!user) {
             setAuthModalTab('login');
@@ -715,6 +733,8 @@ export default function App() {
           setSelectedDocument(null);
           setNotifications([]);
           setActivities([]);
+          setOpenTicketsCount(0);
+          setSupportModalOpen(false);
           setCurrentAppPage('home');
         }}
       />
@@ -724,6 +744,10 @@ export default function App() {
         {/* Header with Breadcrumbs, Search, Filter, Upload Button */}
         <Header
           user={user}
+          openTicketsCount={openTicketsCount}
+          onOpenSupport={() => {
+            if (user) setSupportModalOpen(true);
+          }}
           breadcrumbs={breadcrumbs}
           title={
             currentView === 'dashboard'
@@ -1155,6 +1179,41 @@ export default function App() {
           if (currentView === 'admin') setCurrentView('dashboard');
         }}
       />
+
+      {/* Help & Multi-Issue Support Tickets Modal (Logged-In Users Only) */}
+      {user && (
+        <>
+          <SupportModal
+            isOpen={supportModalOpen}
+            onClose={() => setSupportModalOpen(false)}
+            user={user}
+            onTicketsChanged={(list) => {
+              setOpenTicketsCount(
+                list.filter((t) => t.status === 'open' || t.status === 'in_progress').length
+              );
+            }}
+          />
+
+          {/* Floating Quick Help Icon Button on Logged-In Dashboard */}
+          <button
+            type="button"
+            onClick={() => setSupportModalOpen(true)}
+            title="Help & Support Tickets"
+            aria-label="Help and Support Tickets"
+            className={`fixed bottom-6 z-30 flex items-center gap-2 px-4 py-3 rounded-full bg-[#4CAF4F] hover:bg-[#388E3C] text-white font-extrabold text-xs shadow-lg hover:shadow-xl transition-all active:scale-95 ${
+              isInfoOpen ? 'right-6 xl:right-[345px]' : 'right-6'
+            }`}
+          >
+            <HelpCircle className="w-5 h-5" />
+            <span className="hidden sm:inline">Help</span>
+            {openTicketsCount > 0 && (
+              <span className="px-1.5 py-0.5 bg-white text-[#2E7D32] rounded-full text-[10px] font-black leading-none">
+                {openTicketsCount}
+              </span>
+            )}
+          </button>
+        </>
+      )}
 
       {/* New Folder Modal */}
       {newFolderModalOpen && (

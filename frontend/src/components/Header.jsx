@@ -9,7 +9,8 @@ import {
   LayoutGrid,
   List,
   FolderPlus,
-  ArrowRight
+  ArrowRight,
+  HelpCircle
 } from 'lucide-react';
 
 export default function Header({
@@ -21,6 +22,8 @@ export default function Header({
   onOpenUpload,
   onOpenNewFolder,
   onShareFolder,
+  onOpenSupport,
+  openTicketsCount = 0,
   viewMode,
   setViewMode,
   onBack,
@@ -98,6 +101,22 @@ export default function Header({
                 >
                   <Share2 className="w-4 h-4 text-[#4CAF4F]" />
                   <span>Share</span>
+                </button>
+              )}
+
+              {onOpenSupport && (
+                <button
+                  onClick={onOpenSupport}
+                  title="Help & Support Tickets"
+                  className="relative px-3.5 py-2.5 text-sm font-bold text-[#4D4D4D] hover:text-[#2E7D32] bg-white hover:bg-[#E8F5E9]/50 rounded-lg border border-slate-200 hover:border-[#C8E6C9] transition-all flex items-center gap-2 shadow-xs"
+                >
+                  <HelpCircle className="w-4 h-4 text-[#4CAF4F]" />
+                  <span>Help</span>
+                  {openTicketsCount > 0 && (
+                    <span className="px-1.5 py-0.5 text-[10px] font-extrabold bg-[#4CAF4F] text-white rounded-full leading-none">
+                      {openTicketsCount}
+                    </span>
+                  )}
                 </button>
               )}
 

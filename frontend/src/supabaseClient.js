@@ -795,3 +795,157 @@ export async function deleteContactEnquiry(id) {
 
   if (error) throw error;
 }
+
+// ==========================================
+// LOGGED-IN USER SUPPORT TICKETS SERVICES
+// ==========================================
+
+export const SUPPORT_TICKET_CATEGORIES = [
+  'Upload / Download Issue',
+  'Storage & Quota',
+  'Account & Login',
+  'Folder / Sharing',
+  'Security & Privacy',
+  'Bug Report',
+  'Feature Request',
+  'Other'
+];
+
+export async function getMySupportTickets() {
+  const user = await ensureAuth();
+  if (!user) return [];
+
+  const { data, error } = await supabase
+    .from('support_tickets')
+    .select('*, ticket_replies(id, user_id, sender_role, message, created_at)')
+    .eq('user_id', user.id)
+    .order('updated_at', { ascending: false });
+
+  if (error) {
+    console.warn('getMySupportTickets error:', error);
+    return [];
+  }
+
+  return (data || []).map((t) => ({
+    ...t,
+    ticket_replies: [...(t.ticket_replies || [])].sort(
+      (a, b) => new Date(a.created_at) - new Date(b.created_at)
+    )
+  }));
+}
+
+export async function createSupportTicket({
+  subject,
+  category,
+  priority = 'medium',
+  description
+}) {
+  const user = await ensureAuth();
+  if (!user) throw new Error('Please sign in to raise a support ticket.');
+
+  const cleanSubject = (subject || '').trim();
+  const cleanDescription = (description || '').trim();
+  if (!cleanSubject || !cleanDescription) {
+    throw new Error('Please enter both a subject and detailed description.');
+  }
+
+  const { data, error } = await supabase
+    .from('support_tickets')
+    .insert([{
+      user_id: user.id,
+      subject: cleanSubject,
+      category: SUPPORT_TICKET_CATEGORIES.includes(category) ? category : 'Other',
+      priority,
+      status: 'open',
+      description: cleanDescription
+    }])
+    .select('*, ticket_replies(id, user_id, sender_role, message, created_at)')
+    .single();
+
+  if (error) throw error;
+
+  await recordActivity('Support Ticket Raised', `Ticket ${data.ticket_number}: ${cleanSubject}`);
+  await createNotification(
+    user.id,
+    `Ticket ${data.ticket_number} Submitted`,
+    `Your "${category}" support request has been logged.`,
+    'info'
+  );
+
+  return data;
+}
+
+export async function addSupportTicketReply({ ticketId, message, senderRole = 'user' }) {
+  const user = await ensureAuth();
+  if (!user) throw new Error('Please sign in to reply to support tickets.');
+
+  const cleanMessage = (message || '').trim();
+  if (!cleanMessage) throw new Error('Reply message cannot be empty.');
+
+  const { data, error } = await supabase
+    .from('ticket_replies')
+    .insert([{
+      ticket_id: ticketId,
+      user_id: user.id,
+      sender_role: senderRole,
+      message: cleanMessage
+    }])
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function updateMySupportTicketStatus(ticketId, status) {
+  const user = await ensureAuth();
+  if (!user) throw new Error('Authentication required.');
+
+  const { data, error } = await supabase
+    .from('support_tickets')
+    .update({ status })
+    .eq('id', ticketId)
+    .eq('user_id', user.id)
+    .select('*, ticket_replies(id, user_id, sender_role, message, created_at)')
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function getAllSupportTicketsAdmin() {
+  const { data, error } = await supabase
+    .from('support_tickets')
+    .select('*, ticket_replies(id, user_id, sender_role, message, created_at)')
+    .order('updated_at', { ascending: false });
+
+  if (error) throw error;
+
+  return (data || []).map((t) => ({
+    ...t,
+    ticket_replies: [...(t.ticket_replies || [])].sort(
+      (a, b) => new Date(a.created_at) - new Date(b.created_at)
+    )
+  }));
+}
+
+export async function updateAdminTicketStatus(ticketId, status) {
+  const { data, error } = await supabase
+    .from('support_tickets')
+    .update({ status })
+    .eq('id', ticketId)
+    .select('*, ticket_replies(id, user_id, sender_role, message, created_at)')
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteAdminTicket(ticketId) {
+  const { error } = await supabase
+    .from('support_tickets')
+    .delete()
+    .eq('id', ticketId);
+
+  if (error) throw error;
+}
