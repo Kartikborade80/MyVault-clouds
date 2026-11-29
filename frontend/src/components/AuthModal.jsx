@@ -51,11 +51,25 @@ export default function AuthModal({ onAuthSuccess }) {
           country
         });
 
-        if (data?.user) {
+        if (data?.session?.user) {
           setMessage('Account registered successfully! Logging you in...');
           setTimeout(() => {
-            onAuthSuccess(data.user);
-          }, 800);
+            onAuthSuccess(data.session.user);
+          }, 600);
+        } else if (data?.user) {
+          try {
+            const loginRes = await signIn({ email, password });
+            if (loginRes?.user) {
+              setMessage('Account registered successfully! Logging you in...');
+              setTimeout(() => {
+                onAuthSuccess(loginRes.user);
+              }, 600);
+              return;
+            }
+          } catch (loginErr) {
+            setMessage('Account registered successfully! Please log in with your credentials.');
+            setTab('login');
+          }
         }
       } else if (tab === 'forgot') {
         await resetPassword(email);

@@ -61,23 +61,13 @@ export default function App() {
     try {
       const saved = localStorage.getItem('myvault_active_user');
       if (saved) return JSON.parse(saved);
-      return {
-        id: '7e21bc82-6160-4647-9254-fb48d797918a',
-        email: 'demo@myvault.com',
-        user_metadata: { full_name: 'Kartik Borade' }
-      };
+      return null;
     } catch (e) {
       return null;
     }
   });
-  const [profile, setProfile] = useState({
-    id: '7e21bc82-6160-4647-9254-fb48d797918a',
-    full_name: 'Kartik Borade',
-    email: 'demo@myvault.com',
-    role: 'admin',
-    storage_quota: 10737418240
-  });
-  const [authLoading, setAuthLoading] = useState(false);
+  const [profile, setProfile] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
   // App Navigation & Views
   const [currentView, setCurrentView] = useState('dashboard');
@@ -144,17 +134,8 @@ export default function App() {
           const prof = await getProfile(session.user.id);
           if (prof) setProfile(prof);
         } else {
-          // Genuinely establish authenticated demo session in Supabase client
-          try {
-            const data = await quickDemoLogin();
-            if (data?.user) {
-              setUser(data.user);
-              const prof = await getProfile(data.user.id);
-              if (prof) setProfile(prof);
-            }
-          } catch (e) {
-            console.warn('Auto demo login skipped:', e);
-          }
+          setUser(null);
+          setProfile(null);
         }
       } catch (err) {
         console.error('Auth initialization error:', err);
@@ -269,9 +250,9 @@ export default function App() {
     }
   };
 
-  // Storage Stats Calculation
+  // Storage Stats Calculation (Enforces 1 GB = 1,073,741,824 bytes per individual user)
   const calculateStorageStats = () => {
-    const quota = profile?.storage_quota || 10737418240; // 10 GB
+    const quota = profile?.storage_quota || 1073741824; // 1 GB
     const usedBytes = documents.reduce((sum, d) => sum + (d.file_size || 0), 0);
     const availableBytes = Math.max(0, quota - usedBytes);
     const percentage = quota > 0 ? ((usedBytes / quota) * 100).toFixed(1) : 0;
@@ -562,6 +543,11 @@ export default function App() {
           await signOut();
           setUser(null);
           setProfile(null);
+          setFolders([]);
+          setDocuments([]);
+          setSelectedDocument(null);
+          setNotifications([]);
+          setActivities([]);
         }}
       />
 

@@ -192,12 +192,12 @@ export default function Sidebar({
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <p className="text-sm font-extrabold text-[#263238] truncate">
-                    {profile?.full_name || 'Kartik Borade'}
+                    {profile?.full_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'User'}
                   </p>
                   <CheckCircle2 className="w-4 h-4 text-[#4CAF4F] flex-shrink-0" />
                 </div>
                 <p className="text-xs text-[#717171] truncate font-medium">
-                  {user?.email || 'demo@myvault.com'}
+                  {user?.email || ''}
                 </p>
               </div>
             </div>

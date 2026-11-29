@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   LogIn
 } from 'lucide-react';
-import { uploadDocumentFile, quickDemoLogin } from '../supabaseClient';
+import { uploadDocumentFile } from '../supabaseClient';
 import cloudStorage3D from '../assets/cloud-storage-3d.png';
 
 export default function UploadModal({
@@ -99,25 +99,11 @@ export default function UploadModal({
     } catch (err) {
       console.error('Upload failed:', err);
       if (err.message?.includes('Not authenticated')) {
-        setError('Authentication session not active. Please sign in or click 1-Click Demo Login below.');
+        setError('Authentication session not active. Please sign in again.');
       } else {
         setError(err.message || 'Failed to upload document to cloud locker.');
       }
     } finally {
-      setUploading(false);
-    }
-  };
-
-  const handleAutoLoginAndUpload = async () => {
-    try {
-      setUploading(true);
-      setError(null);
-      await quickDemoLogin();
-      if (onRequireAuth) onRequireAuth();
-      // Retry upload
-      handleSubmit(new Event('submit'));
-    } catch (e) {
-      setError('Failed to auto-sign in. Please sign in via the main login screen.');
       setUploading(false);
     }
   };
@@ -148,21 +134,9 @@ export default function UploadModal({
         {/* Modal Body */}
         <form onSubmit={handleSubmit} className="p-7 space-y-5">
           {error && (
-            <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl text-sm flex items-center justify-between gap-3 shadow-xs">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <AlertCircle className="w-5 h-5 flex-shrink-0 text-rose-500" />
-                <span className="font-semibold truncate">{error}</span>
-              </div>
-              {error.includes('authenticated') && (
-                <button
-                  type="button"
-                  onClick={handleAutoLoginAndUpload}
-                  className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs flex-shrink-0 shadow-xs flex items-center gap-1.5"
-                >
-                  <LogIn className="w-4 h-4" />
-                  <span>1-Click Sign In</span>
-                </button>
-              )}
+            <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl text-sm flex items-center gap-2.5 shadow-xs">
+              <AlertCircle className="w-5 h-5 flex-shrink-0 text-rose-500" />
+              <span className="font-semibold truncate">{error}</span>
             </div>
           )}
 

@@ -375,7 +375,7 @@ export default function ProfileModal({
                 <div>
                   <h4 className="text-xs font-bold text-slate-800">Vault Cloud Quota</h4>
                   <p className="text-[11px] text-slate-500">
-                    Allocated: {((profile?.storage_quota || 10737418240) / (1024 * 1024 * 1024)).toFixed(0)} GB High-Speed Encrypted Storage
+                    Allocated: {((profile?.storage_quota || 1073741824) / (1024 * 1024 * 1024)).toFixed(0)} GB High-Speed Encrypted Storage
                   </p>
                 </div>
               </div>

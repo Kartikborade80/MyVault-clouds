@@ -39,11 +39,11 @@ export default function InfoDrawer({
     );
   }
 
-  const quota = storageStats?.quota || 10737418240; // 10GB
+  const quota = storageStats?.quota || 1073741824; // 1 GB
   const docsSize = storageStats?.typeBreakdown?.Documents?.size || 0;
   const imagesSize = storageStats?.typeBreakdown?.Images?.size || 0;
-  const docsPercent = Math.min(100, Math.max(8, (docsSize / (quota * 0.5)) * 100));
-  const imagesPercent = Math.min(100, Math.max(6, (imagesSize / (quota * 0.2)) * 100));
+  const docsPercent = quota > 0 ? Math.min(100, (docsSize / quota) * 100) : 0;
+  const imagesPercent = quota > 0 ? Math.min(100, (imagesSize / quota) * 100) : 0;
 
   return (
     <aside className="w-80 flex-shrink-0 bg-white border-l border-slate-100 p-6 flex flex-col justify-between overflow-y-auto min-h-screen">
@@ -88,7 +88,7 @@ export default function InfoDrawer({
               </button>
             </div>
             <div className="mt-1 text-3xl font-extrabold text-[#263238] tracking-tight">
-              {formatBytes(docsSize || 48500000)}
+              {formatBytes(docsSize)}
             </div>
             {/* Nexcent Green Progress Bar */}
             <div className="mt-3 w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
@@ -108,7 +108,7 @@ export default function InfoDrawer({
               </button>
             </div>
             <div className="mt-1 text-3xl font-extrabold text-[#263238] tracking-tight">
-              {formatBytes(imagesSize || 182400000)}
+              {formatBytes(imagesSize)}
             </div>
             {/* Blue Progress Bar */}
             <div className="mt-3 w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
@@ -127,19 +127,19 @@ export default function InfoDrawer({
             <div className="flex justify-between items-center text-[#4D4D4D]">
               <span className="font-medium">File Size</span>
               <span className="font-bold text-[#263238]">
-                {selectedItem ? formatBytes(selectedItem.file_size || selectedItem.total_size) : '180.2 MB'}
+                {selectedItem ? formatBytes(selectedItem.file_size || selectedItem.total_size) : '—'}
               </span>
             </div>
             <div className="flex justify-between items-center text-[#4D4D4D]">
               <span className="font-medium">Date Created</span>
               <span className="font-bold text-[#263238]">
-                {selectedItem?.created_at ? formatDate(selectedItem.created_at) : '12/03/2026'}
+                {selectedItem?.created_at ? formatDate(selectedItem.created_at) : '—'}
               </span>
             </div>
             <div className="flex justify-between items-center text-[#4D4D4D]">
               <span className="font-medium">Last Modified</span>
               <span className="font-bold text-[#263238]">
-                {selectedItem?.updated_at ? formatDate(selectedItem.updated_at) : '29/11/2026'}
+                {selectedItem?.updated_at ? formatDate(selectedItem.updated_at) : '—'}
               </span>
             </div>
             {selectedItem?.category && (
@@ -167,15 +167,19 @@ export default function InfoDrawer({
             )}
           </div>
           <div className="mt-2.5 flex flex-wrap gap-2">
-            {(selectedItem?.tags && selectedItem.tags.length > 0 ? selectedItem.tags : ['Sales', 'Marketing', 'Analytics']).map((tag, idx) => (
-              <span
-                key={idx}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#C8E6C9]"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-[#4CAF4F]" />
-                {tag}
-              </span>
-            ))}
+            {(selectedItem?.tags && selectedItem.tags.length > 0) ? (
+              selectedItem.tags.map((tag, idx) => (
+                <span
+                  key={idx}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#E8F5E9] text-[#2E7D32] border border-[#C8E6C9]"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#4CAF4F]" />
+                  {tag}
+                </span>
+              ))
+            ) : (
+              <span className="text-xs text-[#717171] font-medium italic">No tags assigned</span>
+            )}
           </div>
         </div>
       </div>

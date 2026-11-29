@@ -18,28 +18,10 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 
 export async function ensureAuth() {
   try {
-    // 1. Check existing session
     const { data: { session } } = await supabase.auth.getSession();
     if (session?.user) {
       localStorage.setItem('myvault_active_user', JSON.stringify(session.user));
       return session.user;
-    }
-
-    // 2. Automatically establish authenticated session with demo credentials
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: 'demo@myvault.com',
-      password: 'Demo@123456'
-    });
-    if (!error && data?.user) {
-      localStorage.setItem('myvault_active_user', JSON.stringify(data.user));
-      return data.user;
-    }
-
-    // 3. Check getUser fallback
-    const { data: userData } = await supabase.auth.getUser();
-    if (userData?.user) {
-      localStorage.setItem('myvault_active_user', JSON.stringify(userData.user));
-      return userData.user;
     }
   } catch (err) {
     console.warn('ensureAuth warning:', err);
@@ -205,10 +187,10 @@ export async function getFolders() {
 }
 
 export async function createFolder({ name, parentId = null, color = '#10B981' }) {
-  let user = await ensureAuth();
-  if (!user) throw new Error('Not authenticated. Please sign in or use Demo Login.');
+  const user = await ensureAuth();
+  if (!user) throw new Error('Not authenticated. Please sign in to create folders.');
 
-  let { data, error } = await supabase
+  const { data, error } = await supabase
     .from('folders')
     .insert([{
       user_id: user.id,
@@ -218,23 +200,6 @@ export async function createFolder({ name, parentId = null, color = '#10B981' })
     }])
     .select()
     .single();
-
-  if (error && (error.code === '42501' || error.message?.includes('permission'))) {
-    await quickDemoLogin();
-    user = await ensureAuth();
-    const retry = await supabase
-      .from('folders')
-      .insert([{
-        user_id: user.id,
-        name,
-        parent_id: parentId,
-        color
-      }])
-      .select()
-      .single();
-    data = retry.data;
-    error = retry.error;
-  }
 
   if (error) throw error;
   await recordActivity('Folder Created', `Created folder "${name}"`);
@@ -396,14 +361,14 @@ export async function uploadDocumentFile({
   description = '',
   tags = []
 }) {
-  let user = await ensureAuth();
+  const user = await ensureAuth();
   if (!user) {
-    throw new Error('Not authenticated. Please sign in or use 1-Click Demo Login to upload documents.');
+    throw new Error('Not authenticated. Please sign in to upload documents.');
   }
 
-  // Check storage quota
+  // Check storage quota (1 GB = 1,073,741,824 bytes)
   const profile = await getProfile(user.id);
-  const quota = profile?.storage_quota || 10737418240;
+  const quota = profile?.storage_quota || 1073741824;
 
   const { data: currentDocs } = await supabase
     .from('documents')
@@ -413,7 +378,8 @@ export async function uploadDocumentFile({
 
   const used = (currentDocs || []).reduce((sum, d) => sum + (d.file_size || 0), 0);
   if (used + file.size > quota) {
-    throw new Error('Storage limit exceeded. Free up space or upgrade your plan.');
+    const freeMb = Math.max(0, (quota - used) / (1024 * 1024)).toFixed(1);
+    throw new Error(`Storage limit of 1 GB reached. You have only ${freeMb} MB remaining.`);
   }
 
   const fileExt = file.name.split('.').pop().toLowerCase();
@@ -421,33 +387,21 @@ export async function uploadDocumentFile({
   const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
   const storagePath = `${user.id}/${docId}-${safeName}`;
 
-  // 1. Upload to Supabase Private Storage Bucket with retry
-  let { error: uploadError } = await supabase.storage
+  // 1. Upload to Supabase Private Storage Bucket (isolated by user.id)
+  const { error: uploadError } = await supabase.storage
     .from('myvault_documents')
     .upload(storagePath, file, {
       cacheControl: '3600',
       upsert: false
     });
 
-  if (uploadError && (uploadError.status === 401 || uploadError.message?.toLowerCase().includes('jwt') || uploadError.message?.toLowerCase().includes('auth'))) {
-    await quickDemoLogin();
-    user = await ensureAuth();
-    const retryUpload = await supabase.storage
-      .from('myvault_documents')
-      .upload(storagePath, file, {
-        cacheControl: '3600',
-        upsert: false
-      });
-    uploadError = retryUpload.error;
-  }
-
   if (uploadError) {
     console.error('Storage upload error:', uploadError);
     throw new Error(`Upload failed: ${uploadError.message}`);
   }
 
-  // 2. Insert metadata record in documents table with retry
-  let { data: docRecord, error: dbError } = await supabase
+  // 2. Insert metadata record in documents table
+  const { data: docRecord, error: dbError } = await supabase
     .from('documents')
     .insert([{
       id: docId,
@@ -468,35 +422,10 @@ export async function uploadDocumentFile({
     .select()
     .single();
 
-  if (dbError && (dbError.code === '42501' || dbError.message?.includes('permission'))) {
-    await quickDemoLogin();
-    user = await ensureAuth();
-    const retryDb = await supabase
-      .from('documents')
-      .insert([{
-        id: docId,
-        user_id: user.id,
-        folder_id: folderId === 'root' ? null : folderId,
-        category,
-        name: file.name,
-        original_name: file.name,
-        file_path: storagePath,
-        file_size: file.size,
-        mime_type: file.type || 'application/octet-stream',
-        file_ext: fileExt,
-        description,
-        tags: Array.isArray(tags) ? tags : [],
-        is_favorite: false,
-        is_recycle_bin: false
-      }])
-      .select()
-      .single();
-    docRecord = retryDb.data;
-    dbError = retryDb.error;
-  }
-
   if (dbError) {
     console.error('DB record error:', dbError);
+    // Cleanup orphaned storage object if metadata insert fails
+    await supabase.storage.from('myvault_documents').remove([storagePath]);
     throw new Error(`Failed to save document metadata: ${dbError.message}`);
   }
 
