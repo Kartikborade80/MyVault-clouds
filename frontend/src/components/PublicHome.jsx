@@ -479,38 +479,55 @@ export default function PublicHome({
       <section id="developers" className="py-20 bg-white border-t border-slate-100">
         <div className="max-w-7xl mx-auto px-6 sm:px-8">
           <div className="text-center max-w-3xl mx-auto mb-16">
-            <span className="text-xs font-black uppercase tracking-widest text-[#4CAF4F]">Creator & Team</span>
+            <span className="text-xs font-black uppercase tracking-widest text-[#4CAF4F]">Creator</span>
             <h2 className="text-3xl sm:text-4xl font-extrabold text-[#263238] tracking-tight mt-2">
-              Developed by Kartik Borade & Cloud Security Engineers
+              Developed by Kartik Borade
             </h2>
             <p className="text-base text-[#717171] mt-3 font-medium">
-              Architected with a passion for high-performance cloud infrastructure, cyber security, and intuitive human-centric product design.
+              Connect on LinkedIn and GitHub
             </p>
           </div>
 
-          <div className="max-w-3xl mx-auto bg-gradient-to-br from-[#F5F7FA] via-white to-[#E8F5E9]/30 rounded-3xl border border-slate-200/80 p-8 sm:p-10 shadow-sm flex flex-col sm:flex-row items-center gap-8">
-            <div className="w-28 h-28 rounded-full bg-[#E8F5E9] border-4 border-white shadow-md flex items-center justify-center text-3xl font-black text-[#2E7D32] flex-shrink-0">
+          <div className="max-w-2xl mx-auto bg-gradient-to-br from-[#F5F7FA] via-white to-[#E8F5E9]/30 rounded-3xl border border-slate-200/80 p-8 sm:p-10 shadow-sm flex flex-col sm:flex-row items-center gap-7">
+            <div className="w-24 h-24 rounded-full bg-[#E8F5E9] border-4 border-white shadow-md flex items-center justify-center text-2xl font-black text-[#2E7D32] flex-shrink-0">
               KB
             </div>
 
             <div className="space-y-3 text-center sm:text-left flex-1">
               <div>
-                <div className="flex items-center justify-center sm:justify-start gap-2">
-                  <h3 className="text-2xl font-extrabold text-[#263238]">Kartik Shankar Borade</h3>
-                  <Award className="w-5 h-5 text-[#4CAF4F]" />
-                </div>
-                <p className="text-xs font-bold text-[#4CAF4F] uppercase tracking-wider mt-0.5">Lead Architect & Cyber Security Specialist</p>
+                <h3 className="text-2xl font-extrabold text-[#263238]">Kartik Borade</h3>
+                <p className="text-sm text-[#717171] font-medium mt-1">
+                  Creator of MyVault Cloud document storage platform.
+                </p>
               </div>
 
-              <p className="text-sm text-[#717171] font-medium leading-relaxed">
-                Full-stack engineer specializing in cloud security architectures, scalable database systems, and zero-trust personal storage solutions. Created MyVault to demonstrate production-grade multi-tenant data isolation on modern cloud primitives.
-              </p>
+              {/* Social Links: LinkedIn & GitHub */}
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 pt-2">
+                <a
+                  href="https://www.linkedin.com/in/kartikborade"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-[#0A66C2] hover:bg-[#004182] text-white rounded-xl text-xs font-bold transition-all shadow-xs hover:shadow"
+                >
+                  <svg className="w-3.5 h-3.5 fill-white" viewBox="0 0 24 24">
+                    <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/>
+                  </svg>
+                  <span>LinkedIn Profile</span>
+                  <ExternalLink className="w-3 h-3 ml-0.5" />
+                </a>
 
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1 text-[11px] font-bold text-[#2E7D32]">
-                <span className="px-3 py-1 bg-[#E8F5E9] rounded-full border border-[#C8E6C9]">Supabase Postgres</span>
-                <span className="px-3 py-1 bg-[#E8F5E9] rounded-full border border-[#C8E6C9]">Row-Level Security</span>
-                <span className="px-3 py-1 bg-[#E8F5E9] rounded-full border border-[#C8E6C9]">React + Vite</span>
-                <span className="px-3 py-1 bg-[#E8F5E9] rounded-full border border-[#C8E6C9]">Vercel Edge</span>
+                <a
+                  href="https://github.com/Kartikborade80"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-[#24292F] hover:bg-black text-white rounded-xl text-xs font-bold transition-all shadow-xs hover:shadow"
+                >
+                  <svg className="w-3.5 h-3.5 fill-white" viewBox="0 0 24 24">
+                    <path fillRule="evenodd" clipRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
+                  </svg>
+                  <span>GitHub Profile</span>
+                  <ExternalLink className="w-3 h-3 ml-0.5" />
+                </a>
               </div>
             </div>
           </div>
